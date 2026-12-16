@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 
 use crate::config::{self, Config, Destination};
 use crate::win32::{self as w, HWND};
-use crate::{last_link, launch, paths, rule_editor, tray_icon_art, url_match};
+use crate::{debug_window, default_browser, last_link, launch, paths, routing_report, rule_editor, tray_icon_art, url_match};
 
 const TRAY_CALLBACK_MESSAGE: u32 = w::WM_APP + 1;
 const TRAY_ICON_ID: u32 = 1;
@@ -16,6 +16,8 @@ const MAX_SHOWN_URL_CHARS: usize = 70;
 
 const COMMAND_EDIT_RULES: u32 = 1;
 const COMMAND_EXIT: u32 = 2;
+const COMMAND_DEFAULT_BROWSER: u32 = 3;
+const COMMAND_DEBUG_WINDOW: u32 = 4;
 // Menu ids for "send pattern N to destination M" are SEND_BASE + N * SEND_STRIDE + M.
 const COMMAND_SEND_BASE: u32 = 1000;
 const COMMAND_SEND_STRIDE: u32 = 100;
@@ -153,6 +155,8 @@ fn show_menu(hwnd: HWND) {
         let menu = w::CreatePopupMenu();
         append_link_items(menu, &choices, config.as_ref());
         append_item(menu, w::MF_SEPARATOR, 0, "");
+        append_default_browser_item(menu);
+        append_item(menu, w::MF_STRING, COMMAND_DEBUG_WINDOW as usize, "Debug window…");
         append_item(menu, w::MF_STRING, COMMAND_EDIT_RULES as usize, "Edit rules…");
         append_item(menu, w::MF_STRING, COMMAND_EXIT as usize, "Exit");
 
@@ -198,6 +202,15 @@ unsafe fn append_link_items(menu: w::HMENU, choices: &MenuChoices, config: Resul
     }
 }
 
+/// Browsers like Firefox ask to become the default and take links away, so the menu says so.
+unsafe fn append_default_browser_item(menu: w::HMENU) {
+    let id = COMMAND_DEFAULT_BROWSER as usize;
+    match default_browser::other_handler() {
+        None => append_item(menu, w::MF_STRING | w::MF_CHECKED, id, "linklet is the default browser"),
+        Some(other) => append_item(menu, w::MF_STRING, id, &format!("Make linklet the default browser (now {other})…")),
+    }
+}
+
 unsafe fn append_item(menu: w::HMENU, flags: u32, id: usize, text: &str) {
     // `&` marks a keyboard shortcut in menus, so links need it doubled.
     let text = w::wide(&text.replace('&', "&&"));
@@ -220,6 +233,8 @@ fn handle_command(hwnd: HWND, command: u32, choices: &MenuChoices) {
             w::DestroyWindow(hwnd);
         },
         COMMAND_EDIT_RULES => edit_rules(),
+        COMMAND_DEFAULT_BROWSER => default_browser::open_settings(),
+        COMMAND_DEBUG_WINDOW => open_debug_window(),
         _ if command >= COMMAND_SEND_BASE => {
             let offset = command - COMMAND_SEND_BASE;
             let pattern = choices.patterns.get((offset / COMMAND_SEND_STRIDE) as usize);
@@ -245,7 +260,24 @@ fn send_to(url: &str, pattern: &str, destination: &Destination) -> Result<(), St
     std::fs::write(&rules_path, updated).map_err(|e| format!("Can't save {}: {e}", rules_path.display()))?;
 
     let decision = config.decide(url);
-    launch::open(&config, &decision.target, url).map_err(|e| format!("Saved the rule, but couldn't reopen the link: {e}"))
+    let launch_result = launch::open(&config, &decision.target, url);
+
+    let mut details = routing_report::explain(url, &decision);
+    details.push(format!("reopened from the tray after you sent `{pattern}` to {}", destination.label));
+    if let Err(error) = &launch_result {
+        details.push(format!("couldn't start the browser: {error}"));
+    }
+    debug_window::report(url, &details);
+
+    launch_result.map_err(|e| format!("Saved the rule, but couldn't reopen the link: {e}"))
+}
+
+/// The debug window runs as its own process, so it keeps working even if the tray restarts.
+fn open_debug_window() {
+    let started = std::env::current_exe().and_then(|exe| Command::new(exe).arg("--debug").spawn());
+    if let Err(error) = started {
+        w::show_error(&format!("Couldn't open the debug window: {error}"));
+    }
 }
 
 fn edit_rules() {

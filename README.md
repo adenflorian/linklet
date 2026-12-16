@@ -5,7 +5,7 @@
 Opens each clicked link in the right browser: work sites in the right Chrome profile, everything else in Firefox.
 Set it as the Windows default browser once and stop switching defaults every week.
 
-- **Tiny and auditable:** about 1,300 lines of Rust (tests included), using only the standard library, with no crates and no networking code.
+- **Tiny and auditable:** about 2,000 lines of Rust (tests included), using only the standard library, with no crates and no networking code.
 - **Rules file:** a plain text file you can read at a glance (`%APPDATA%\linklet\rules.txt`).
 - **Tray icon:** if a link opens in the wrong place, click the tray icon, choose **Send `<site>` to ▸**, then pick the browser. It saves the rule and reopens the link there.
 
@@ -73,6 +73,8 @@ $env:LINKLET_RULES = '.\config\rules.txt'   # optional: test a rules file before
 - **Click links as usual:** in Teams, Outlook, Slack or anywhere else, and each one opens where your rules say.
 - **Fix a wrong guess:** click the tray icon, choose **Send `<site>` to ▸**, and pick the browser. It saves the rule and reopens the link there.
 - **Edit rules by hand:** open `%APPDATA%\linklet\rules.txt` in any editor. Changes apply to the next link, with no restart.
+- **See why a link went somewhere:** choose **Debug window…** in the tray menu, or run `linklet --debug`. Each link you click shows up with the browser it went to, the rule that won, and any rules it beat.
+- **Get links back after a browser takes over:** if Firefox or Chrome makes itself the default, links stop reaching linklet. The tray menu then shows **Make linklet the default browser (now Firefox)…**, which opens the Default apps page.
 - **Uninstall:** run `.\scripts\uninstall.ps1`, then pick a new default browser.
 
 ## Privacy

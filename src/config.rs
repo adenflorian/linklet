@@ -55,6 +55,15 @@ pub struct Decision {
     pub target: Target,
     pub label: String,
     pub matched_pattern: Option<String>,
+    /// Matching rules that lost to a more specific one, for the debug window.
+    pub outranked_matches: Vec<RuleMatch>,
+}
+
+/// A rule that matched a link, kept so the debug window can explain why one rule won.
+#[derive(Debug, PartialEq)]
+pub struct RuleMatch {
+    pub section_label: String,
+    pub pattern: String,
 }
 
 /// A place the tray menu can send a link: every section, plus the fallback.
@@ -108,28 +117,48 @@ impl Config {
 
     /// Picks the most specific matching pattern; ties go to whichever appears first.
     pub fn decide(&self, url: &str) -> Decision {
-        let best_match = url_match::parse_url(url).and_then(|parts| {
-            self.sections
+        let matching: Vec<(&Section, &Pattern)> = match url_match::parse_url(url) {
+            Some(parts) => self
+                .sections
                 .iter()
                 .flat_map(|section| section.patterns.iter().map(move |pattern| (section, pattern)))
                 .filter(|(_, pattern)| pattern.matches(&parts))
-                .fold(None, |best: Option<(&Section, &Pattern)>, candidate| match best {
-                    Some(current) if current.1.specificity() >= candidate.1.specificity() => Some(current),
-                    _ => Some(candidate),
-                })
-        });
+                .collect(),
+            None => Vec::new(),
+        };
 
-        match best_match {
-            Some((section, pattern)) => Decision {
-                target: section.target.clone(),
-                label: section.label.clone(),
-                matched_pattern: Some(pattern.text().to_string()),
-            },
-            None => Decision {
+        let best_index = matching
+            .iter()
+            .enumerate()
+            .fold(None, |best: Option<usize>, (index, candidate)| match best {
+                Some(current) if matching[current].1.specificity() >= candidate.1.specificity() => Some(current),
+                _ => Some(index),
+            });
+
+        let Some(best_index) = best_index else {
+            return Decision {
                 target: self.fallback.clone(),
                 label: self.fallback_label(),
                 matched_pattern: None,
-            },
+                outranked_matches: Vec::new(),
+            };
+        };
+
+        let (section, pattern) = matching[best_index];
+        let outranked_matches = matching
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| *index != best_index)
+            .map(|(_, (section, pattern))| RuleMatch {
+                section_label: section.label.clone(),
+                pattern: pattern.text().to_string(),
+            })
+            .collect();
+        Decision {
+            target: section.target.clone(),
+            label: section.label.clone(),
+            matched_pattern: Some(pattern.text().to_string()),
+            outranked_matches,
         }
     }
 
@@ -272,6 +301,10 @@ dev.azure.com/fabrikamstudio
         let text = format!("{SAMPLE}\n[Firefox -> firefox]\ndocs.contoso.com\n");
         let decision = parse(&text).unwrap().decide("https://docs.contoso.com/page");
         assert_eq!(decision.label, "Firefox");
+        assert_eq!(
+            decision.outranked_matches,
+            [RuleMatch { section_label: "Work".into(), pattern: "*contoso*".into() }]
+        );
     }
 
     #[test]

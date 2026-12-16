@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.2 — 2026-12-16
+
+### ✨ New
+
+- **Debug window:** **Debug window…** in the tray menu, or `linklet --debug`, opens a live log of each clicked link, the browser it went to, the rule that won and any rules it beat. Nothing is saved to disk.
+- **Default browser check:** The tray menu shows whether linklet is still the default browser, and **Make linklet the default browser…** opens the Default apps page when another browser has taken over.
+
+### 🔧 Changed
+
+- **Clearer dry runs:** `linklet --test <url>` explains its choice the same way the debug window does, including rules that lost to a more specific one.
+
 ## 0.1.1 — 2026-12-15
 
 ### ✨ New
