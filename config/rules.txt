@@ -1,0 +1,34 @@
+# linklet rules
+#
+# Each [Label -> browser] section lists sites that open in that browser.
+# Browsers: `firefox`, or `chrome: <profile folder>` (Default, Profile 1, Profile 2, ...).
+# The most specific matching pattern wins. Anything unmatched opens in the fallback.
+#
+# Patterns:
+#   example.com              that site only
+#   *.example.com            example.com and all its subdomains
+#   *example*                any site with "example" in its name
+#   dev.azure.com/my-org     that site, only under that path
+#
+# The tray icon's "Send ... to" menu edits this file for you.
+#
+# Chrome profile folder names are listed in chrome://version under "Profile Path".
+# Uncomment a browser path below only if yours isn't installed in the usual place.
+
+# chrome   = C:\Program Files\Google\Chrome\Application\chrome.exe
+# firefox  = C:\Program Files\Firefox Developer Edition\firefox.exe
+
+# Where unmatched links go. Without Firefox, use a Chrome profile, like `fallback = chrome: Profile 1`.
+fallback = firefox
+
+# Examples: replace contoso and fabrikam with your own sites, and the profiles with yours.
+[Work -> chrome: Default]
+dev.azure.com/contoso    # your Azure DevOps org
+*contoso*                # contoso.sharepoint.com, docs.contoso.com, ...
+loop.cloud.microsoft
+copilot.cloud.microsoft
+portal.azure.com
+
+[Client -> chrome: Profile 3]
+dev.azure.com/fabrikamstudio
+*.fabrikam.com           # fabrikam.com and all its subdomains
